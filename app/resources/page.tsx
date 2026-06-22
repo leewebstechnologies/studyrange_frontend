@@ -72,7 +72,21 @@ const getGuides = async (): Promise<GuideItem[]> => {
     cache: "no-store",
   });
 
-  return res.json();
+  const data = await res.json();
+
+  return data.map((item: GuideItem) => {
+    let finalDownloadUrl = item.downloads;
+    
+    if (finalDownloadUrl && !finalDownloadUrl.startsWith('http')) {
+      const cleanPath = finalDownloadUrl.replace(/^\/?(storage\/)?/, '');
+      finalDownloadUrl = `${VIDEO_BASE_URL}/${cleanPath}`;
+    }
+
+    return {
+      ...item,
+      downloads: finalDownloadUrl
+    };
+  });
 };
 
 const Resources = async () => {
@@ -188,7 +202,7 @@ const Resources = async () => {
                     <span className={styles.guideMeta}>{guide.pages}</span>
 
                     <Link
-                      href={`${IMAGE_BASE_URL}/${guide.downloads}`}
+                      href={guide.downloads}
                       download
                       target="_blank"
                       rel="noopener noreferrer"
