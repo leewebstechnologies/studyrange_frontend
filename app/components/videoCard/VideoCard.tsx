@@ -1,8 +1,7 @@
 "use client";
-
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import styles from "./videoCard.module.css";
-import { Play, Pause } from "lucide-react";
+import { Play, Pause, X } from "lucide-react";
 
 interface VideoCardProps {
   video: {
@@ -15,51 +14,170 @@ interface VideoCardProps {
 }
 
 const VideoCard: React.FC<VideoCardProps> = ({ video }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const cardVideoRef = useRef<HTMLVideoElement>(null);
+  const modalVideoRef = useRef<HTMLVideoElement>(null);
 
-  const togglePlay = () => {
-    if (videoRef.current) {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Play / Pause video preview in the card
+  const togglePlay = (e: React.MouseEvent) => {
+    e.stopPropagation();
+
+    if (cardVideoRef.current) {
       if (isPlaying) {
-        videoRef.current.pause();
+        cardVideoRef.current.pause();
+        setIsPlaying(false);
       } else {
-        videoRef.current.play();
+        cardVideoRef.current.play();
+        setIsPlaying(true);
       }
-      setIsPlaying(!isPlaying);
     }
   };
 
+  // Open large video modal
+  const openModal = () => {
+    setIsModalOpen(true);
+
+    // Pause the small card video
+    if (cardVideoRef.current) {
+      cardVideoRef.current.pause();
+      setIsPlaying(false);
+    }
+  };
+
+  // Close large video modal
+  const closeModal = () => {
+    if (modalVideoRef.current) {
+      modalVideoRef.current.pause();
+    }
+
+    setIsModalOpen(false);
+  };
+
+  // Close modal when Escape key is pressed
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeModal();
+      }
+    };
+
+    if (isModalOpen) {
+      document.addEventListener("keydown", handleEscape);
+
+      // Prevent background page from scrolling
+      document.body.style.overflow = "hidden";
+    }
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+
+      // Restore page scrolling
+      document.body.style.overflow = "";
+    };
+  }, [isModalOpen]);
+
   return (
-    <div className={styles.videoCard} onClick={togglePlay}>
-      <div className={styles.videoImgWrapper}>
-        <video
-          ref={videoRef}
-          className={styles.videoImg}
-          src={`${video.videoUrl}#t=0.001`}
-          preload="metadata"
-          playsInline
-          onEnded={() => setIsPlaying(false)}
-        />
-
+    <>
+    {/* Video Card */}
+      <div className={styles.videoCard}>
         <div
-          className={`${styles.videoImgOverlay} ${isPlaying ? styles.hidden : ""}`}
-        />
-        {!isPlaying && (
-          <span className={styles.videoDuration}>{video.duration}</span>
-        )}
-
-        <div
-          className={`${styles.playBtn} ${isPlaying ? styles.isPlaying : ""}`}
+          className={styles.videoImgWrapper}
+          onClick={openModal}
         >
-          {isPlaying ? <Pause size={20} /> : <Play size={20} />}
+          <video
+            ref={cardVideoRef}
+            className={styles.videoImg}
+            src={`${video.videoUrl}#t=0.001`}
+            preload="metadata"
+            playsInline
+            onEnded={() => setIsPlaying(false)}
+          />
+
+          <div
+            className={`${styles.videoImgOverlay} ${
+              isPlaying ? styles.hidden : ""
+            }`}
+          />
+
+          {!isPlaying && (
+            <span className={styles.videoDuration}>
+              {video.duration}
+            </span>
+          )}
+
+          <button
+            type="button"
+            className={`${styles.playBtn} ${
+              isPlaying ? styles.isPlaying : ""
+            }`}
+            onClick={togglePlay}
+            aria-label={isPlaying ? "Pause video" : "Play video"}
+          >
+            {isPlaying ? (
+              <Pause size={20} />
+            ) : (
+              <Play size={20} />
+            )}
+          </button>
+
+          {/* Watch Large Indicator */}
+          <div className={styles.watchText}>
+            Click to watch
+          </div>
+        </div>
+
+        <div className={styles.videoContent}>
+          <h3 className={styles.videoTitle}>
+            {video.title}
+          </h3>
+
+          <p className={styles.videoViews}>
+            {video.views}
+          </p>
         </div>
       </div>
 
-      <div className={styles.videoContent}>
-        <h3 className={styles.videoTitle}>{video.title}</h3>
-        <p className={styles.videoViews}>{video.views}</p>
-      </div>
-    </div>
+   {/* Large Video Modal */}
+      {isModalOpen && (
+        <div
+          className={styles.modalOverlay}
+          onClick={closeModal}
+        >
+          <div
+            className={styles.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close Button */}
+            <button
+              type="button"
+              className={styles.closeBtn}
+              onClick={closeModal}
+              aria-label="Close video"
+            >
+              <X size={24} />
+            </button>
+
+            {/* Large Video */}
+            <video
+              ref={modalVideoRef}
+              className={styles.largeVideo}
+              src={video.videoUrl}
+              controls
+              autoPlay
+              playsInline
+            />
+
+            {/* Video Information */}
+            <div className={styles.modalInfo}>
+              <h2>{video.title}</h2>
+              <p>{video.views}</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 

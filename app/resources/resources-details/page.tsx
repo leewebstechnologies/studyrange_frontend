@@ -1,224 +1,370 @@
-import React from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { ArrowLeft, Clock, Calendar, User } from 'lucide-react';
-import styles from './resources-details.module.css';
-import FloatingButtons from '../../components/floatingButtons/FloatingButtons';
+import React from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Clock,
+  Calendar,
+  User,
+} from "lucide-react";
 
+import styles from "./resources-details.module.css";
+import FloatingButtons from "../../components/floatingButtons/FloatingButtons";
 
+import {
+  API_BASE_URL,
+  IMAGE_BASE_URL,
+} from "@/config/config";
 
-import { API_BASE_URL, IMAGE_BASE_URL } from '@/config/config';
-
-type ResourceDetailItem = {
+type ResourceDetail = {
   id: number;
-  image: string;
-  tag: string;
-  tagColor: string;
-  title: string;
-  readTime: string;
-  author: string;
-  role: string;
-  date: string;
-  content: string;
+  resource_id: number;
+  title: string | null;
+  tag: string | null;
+  tagColor: string | null;
+  readTime: string | null;
+  author: string | null;
+  role: string | null;
+  date: string | null;
+  content: string | null;
+  image: string | null;
 };
 
-    // id: 1,
-    // image: "/images/resources/application.png",
-    // tag: "Application",
-    // tagColor: "tagPink",
-    // title: "Complete UCAS Application Guide",
-    // readTime: "8 min read",
-    // author: "Dr. Sarah Jenkins",
-    // authorRole: "Senior Admissions Consultant",
-    // date: "Oct 15, 2024",
-    // content: ``
+type ResourceItem = {
+  id: number;
+  title: string | null;
+  tag: string | null;
+  tagColor: string | null;
+  readTime: string | null;
+  image: string | null;
+  detail: ResourceDetail | null;
+};
 
-// {
-//   id: 2,
-//   image: "/images/resources/visa.png",
-//   tag: "Visa",
-//   tagColor: "tagYellow",
-//   title: "Student Visa Requirements",
-//   readTime: "7 min read",
-//   author: "Michael Brown",
-//   authorRole: "Immigration Advisor",
-//   date: "Oct 18, 2024",
-//   content: `
-//     <p>Applying for a UK student visa is a crucial step for international students planning to study abroad. Understanding the requirements early will help ensure a smooth application process.</p>
-
-//     <h3>Basic Requirements</h3>
-//     <ul>
-//       <li>A valid passport or travel document</li>
-//       <li>Confirmation of Acceptance for Studies (CAS) from a UK institution</li>
-//       <li>Proof of sufficient funds to cover tuition and living expenses</li>
-//       <li>Proof of English language proficiency (IELTS or equivalent)</li>
-//     </ul>
-
-//     <h3>Financial Requirements</h3>
-//     <p>You must show evidence that you can support yourself during your studies. This includes tuition fees and monthly living costs as specified by UK visa guidelines.</p>
-
-//     <h3>Application Process</h3>
-//     <ul>
-//       <li>Complete the online visa application form</li>
-//       <li>Pay the visa application fee</li>
-//       <li>Book and attend a biometric appointment</li>
-//       <li>Submit required documents</li>
-//     </ul>
-
-//     <h3>Processing Time</h3>
-//     <p>Visa processing typically takes 3–4 weeks. It is recommended to apply as early as possible to avoid delays.</p>
-
-//     <p>Ensure all documents are accurate and up to date to increase your chances of approval.</p>
-//   `
-// }
-
-// Server-side fetching function
-const getArticleDetails = async (id: string): Promise<ResourceDetailItem | null> => {
+/**
+ * Fetch a single resource together with its resource detail.
+ *
+ * Laravel endpoint:
+ * GET /api/resource/{id}
+ */
+const getResourceDetails = async (
+  id: string
+): Promise<ResourceItem | null> => {
   try {
-    // 1. Find the resource title by ID
-    const resourceRes = await fetch(`${API_BASE_URL}/resource`, { cache: 'no-store' });
-    if (!resourceRes.ok) return null;
-    const resourceData = await resourceRes.json();
-    const resource = resourceData.find((r: { id: number; title: string }) => r.id.toString() === id);
-    
-    if (!resource) return null;
+    const response = await fetch(
+      `${API_BASE_URL}/resource/${id}`,
+      {
+        cache: "no-store",
+      }
+    );
 
-    // 2. Fetch all resourcedetails
-    const detailRes = await fetch(`${API_BASE_URL}/resourcedetail`, { cache: 'no-store' });
-    if (!detailRes.ok) return null;
-    const detailData: ResourceDetailItem[] = await detailRes.json();
+    if (!response.ok) {
+      console.error(
+        `Failed to fetch resource. Status: ${response.status}`
+      );
 
-    // 3. Match by title (safest), fallback to matching by ID
-    const article = detailData.find((a) => a.title === resource.title) || detailData.find((a) => a.id.toString() === id);
-    
-    return article || null;
+      return null;
+    }
+
+    const data: ResourceItem = await response.json();
+
+    return data;
   } catch (error) {
-    console.error("Error fetching article details:", error);
+    console.error(
+      "Error fetching resource details:",
+      error
+    );
+
     return null;
   }
 };
 
-// Ensure Next.js treats this as a dynamic route that can accept searchParams at runtime if needed
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 interface PageProps {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+  searchParams: Promise<{
+    id?: string | string[];
+  }>;
 }
 
-const ResourcesDetails = async ({ searchParams }: PageProps) => {
+const ResourcesDetails = async ({
+  searchParams,
+}: PageProps) => {
+  /**
+   * Get query parameters.
+   *
+   * URL example:
+   * /resources/resources-details?id=1
+   */
   const params = await searchParams;
-  const id = params?.id as string;
-  
+
+  /**
+   * Handle both:
+   * id=1
+   * and
+   * id=["1"]
+   */
+  const id = Array.isArray(params.id)
+    ? params.id[0]
+    : params.id;
+
+  /**
+   * If no ID was provided.
+   */
   if (!id) {
     return (
       <div className={styles.container}>
         <div className={styles.notFound}>
           <h2>Article not found</h2>
-          <p>Please select an article from the resources page.</p>
-          <Link href="/resources" className={styles.backBtn}>Back to Resources</Link>
+
+          <p>
+            Please select an article from the
+            resources page.
+          </p>
+
+          <Link
+            href="/resources"
+            className={styles.backBtn}
+          >
+            Back to Resources
+          </Link>
         </div>
       </div>
     );
   }
 
-  const article = await getArticleDetails(id);
+  /**
+   * Fetch the selected resource.
+   */
+  const resource = await getResourceDetails(id);
 
-  if (!article) {
+  /**
+   * Resource does not exist.
+   */
+  if (!resource) {
     return (
       <div className={styles.container}>
         <div className={styles.notFound}>
           <h2>Article not found</h2>
-          <p>The article you are looking for does not exist.</p>
-          <Link href="/resources" className={styles.backBtn}>Back to Resources</Link>
+
+          <p>
+            The article you are looking for does not
+            exist or could not be loaded.
+          </p>
+
+          <Link
+            href="/resources"
+            className={styles.backBtn}
+          >
+            Back to Resources
+          </Link>
         </div>
       </div>
     );
   }
 
+  /**
+   * Resource exists but has no related detail.
+   */
+  if (!resource.detail) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.notFound}>
+          <h2>Article details not found</h2>
+
+          <p>
+            This article exists, but its detailed
+            content has not been added yet.
+          </p>
+
+          <Link
+            href="/resources"
+            className={styles.backBtn}
+          >
+            Back to Resources
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const detail = resource.detail;
+
+  /**
+   * Use the resource image first.
+   * If it is not available, use the detail image.
+   */
+  const imagePath =
+    resource.image || detail.image;
+
+  /**
+   * Format date if available.
+   */
+  const formattedDate = detail.date
+    ? new Date(detail.date).toLocaleDateString(
+        "en-US",
+        {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        }
+      )
+    : "";
+
   return (
     <div className={styles.container}>
-      {/* Header Section */}
+      {/* =========================================
+          HEADER
+      ========================================== */}
+
       <div className={styles.header}>
         <div className={styles.bgCircle1}></div>
         <div className={styles.bgCircle2}></div>
 
         <div className={styles.headerContent}>
-          <Link href="/resources" className={styles.backLink}>
-            <ArrowLeft size={16} /> Back to Resources
+          {/* Back Button */}
+
+          <Link
+            href="/resources"
+            className={styles.backLink}
+          >
+            <ArrowLeft size={16} />
+            Back to Resources
           </Link>
 
-          <div className={styles.tagWrapper}>
-            <span className={styles.tag + " " + styles[article.tagColor]}>
-              {article.tag}
-            </span>
-          </div>
+          {/* Tag */}
 
-          <h1 className={styles.title}>{article.title}</h1>
+          {resource.tag && (
+            <div className={styles.tagWrapper}>
+              <span
+                className={`${styles.tag} ${
+                  resource.tagColor
+                    ? styles[resource.tagColor]
+                    : ""
+                }`}
+              >
+                {resource.tag}
+              </span>
+            </div>
+          )}
+
+          {/* Title */}
+
+          <h1 className={styles.title}>
+            {resource.title}
+          </h1>
+
+          {/* Article Meta */}
 
           <div className={styles.metaInfo}>
-            <div className={styles.metaItem}>
-              <Calendar size={16} />
-              <span>{article.date}</span>
-            </div>
-            <div className={styles.metaItem}>
-              <Clock size={16} />
-              <span>{article.readTime}</span>
-            </div>
-            <div className={styles.metaItem}>
-              <User size={16} />
-              <span>{article.author}</span>
-            </div>
+            {/* Date */}
+
+            {formattedDate && (
+              <div className={styles.metaItem}>
+                <Calendar size={16} />
+
+                <span>
+                  {formattedDate}
+                </span>
+              </div>
+            )}
+
+            {/* Read Time */}
+
+            {resource.readTime && (
+              <div className={styles.metaItem}>
+                <Clock size={16} />
+
+                <span>
+                  {resource.readTime}
+                </span>
+              </div>
+            )}
+
+            {/* Author */}
+
+            {detail.author && (
+              <div className={styles.metaItem}>
+                <User size={16} />
+
+                <span>
+                  {detail.author}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* =========================================
+          MAIN CONTENT
+      ========================================== */}
+
       <div className={styles.mainContent}>
-        <div className={styles.imageWrapper}>
-          <Image
-            src={`${IMAGE_BASE_URL}/${article.image}`}
-            alt={article.title}
-            width={800}
-            height={400}
-            className={styles.articleImage}
-          />
-        </div>
+        {/* Article Image */}
+
+        {imagePath && (
+          <div className={styles.imageWrapper}>
+            <Image
+              src={`${IMAGE_BASE_URL}/${imagePath}`}
+              alt={
+                resource.title ||
+                "Resource article"
+              }
+              width={1124}
+              height={750}
+              className={styles.articleImage}
+              priority
+            />
+          </div>
+        )}
+
+        {/* Article Body */}
 
         <div className={styles.articleBody}>
-          <div dangerouslySetInnerHTML={{ __html: article.content }} />
+          {detail.content ? (
+            <div
+              dangerouslySetInnerHTML={{
+                __html: detail.content,
+              }}
+            />
+          ) : (
+            <p>
+              No article content is available.
+            </p>
+          )}
 
-          {/* Footer of the article */}
+          {/* =====================================
+              AUTHOR FOOTER
+          ====================================== */}
+
           <div className={styles.footerSection}>
             <div className={styles.authorInfo}>
               <div className={styles.authorAvatar}>
-                {article.author.charAt(0)}
+                {detail.author
+                  ? detail.author
+                      .charAt(0)
+                      .toUpperCase()
+                  : "A"}
               </div>
+
               <div className={styles.authorDetails}>
-                <h4>{article.author}</h4>
-                <p>{article.role}</p>
+                <h4>
+                  {detail.author ||
+                    "Author"}
+                </h4>
+
+                {detail.role && (
+                  <p>
+                    {detail.role}
+                  </p>
+                )}
               </div>
             </div>
-
-            {/* <div className={styles.shareSection}>
-              <span className={styles.shareText}>Share this article:</span>
-              <div className={styles.socialIcons}>
-                <div className={styles.socialIcon}>
-                  <i className="fa-brands fa-facebook-f" aria-hidden="true"></i>
-                </div>
-                <div className={styles.socialIcon}>
-                  <i className="fa-brands fa-x-twitter" aria-hidden="true"></i>
-                </div>
-                <div className={styles.socialIcon}>
-                  <i className="fa-brands fa-linkedin-in" aria-hidden="true"></i>
-                </div>
-                <div className={styles.socialIcon}>
-                  <Share2 size={16} />
-                </div>
-              </div>
-            </div> */}
           </div>
         </div>
       </div>
+
+      {/* Floating Buttons */}
 
       <FloatingButtons />
     </div>
